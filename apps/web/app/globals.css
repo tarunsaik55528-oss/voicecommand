@@ -1,0 +1,82 @@
+/* Tailwind imports and custom styles */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom AI interface styles */
+:root {
+  --radius-lg: 12px;
+  --radius-md: 8px;
+  --radius-sm: 6px;
+}
+
+/* Animated floating widget */
+.floating-widget {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  z-index: 9999;
+}
+
+/* Microphone button */
+.mic-button {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #10b981, #059669);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+}
+
+.mic-button:hover {
+  transform: scale(1.1);
+  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
+}
+
+.mic-button:active {
+  transform: scale(0.95);
+}
+
+.mic-button.recording {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+}
+
+/* Expanded panel */
+.expanded-panel {
+  position: fixed;
+  bottom: 90px;
+  right: 2rem;
+  width: 320px;
+  background: var(--background, #1a1a2e);
+  border-radius: 16px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  animation: fade-up 0.3s ease-out;
+  z-index: 9998;
+}
+
+/* Dark modern styling */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a1e;
+    --foreground: #e8e8f0;
+    --card: #16162a;
+    --card-foreground: #b8b8c8;
+    --muted: #6b6b80;
+    --border: #32324a;
+    --primary: #10b981;
+    --primary-foreground: #0a0a12;
+    --secondary: #6366f1;
+    --accent: #8b5cf6;
+  }
+}

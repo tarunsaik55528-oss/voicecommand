@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+/pnpm-lock.yaml
+/yarn.lock
+/pnpm-workspace.yaml
+/.pnpm
+
+# Environment variables
+.env
+.local.env
+.env.*.local
+
+# Production
+/dist
+/.next
+/out
+
+# Turbopack
+.turbopack
+
+# IDE
+/.vscode/
+/.livekit/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+.env/
+
+# Logs
+*.log
+
+# Build artifacts
+*.tgz
+
+# Windows Agent
+desktop-agent/*.exe
+desktop-agent/*.dll
