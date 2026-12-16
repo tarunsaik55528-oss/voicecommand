@@ -30,7 +30,6 @@ from pathlib import Path
 
 # Windows API for enhanced control
 import win32gui
-import win32con
 import win32api
 
 try:
@@ -162,7 +161,7 @@ class DesktopAgent:
                 # BitBlt the screen
                 win32gui.BitBlt(
                     compatible_dc, 0, 0, self.screen_width, self.screen_height,
-                    dc, 0, 0, win32con.SRCCOPY
+                    dc, 0, 0, 0x00CC0020  # SRCCOPY = 0x00CC0020
                 )
 
                 # Get bitmap data
