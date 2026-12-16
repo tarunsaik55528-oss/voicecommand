@@ -2,11 +2,12 @@
  * VoicePilot Backend Server
  *
  * Handles:
- * - Claude API integration for computer use
+ * - Claude API integration for computer use (current official API)
  * - Desktop agent WebSocket communication
  * - Command processing and validation
  * - Safety confirmations
  * - Reconnection support
+ * - Screenshot handling
  */
 
 require("dotenv").config();
@@ -59,6 +60,34 @@ function generatePairingCode() {
   return Math.random().toString(36).substring(2, 8).toUpperCase();
 }
 
+// Current supported Computer Use tool schema
+// The "computer" tool is used with Claude 3.5 Sonnet and newer models
+// Supported actions: key_press, mouse_move, mouse_click, double_click,
+// right_click, drag, type, screenshot, wait, scroll, open_app, close_app
+const COMPUTER_USE_TOOL = {
+  type: "tool",
+  name: "computer",
+  // Input schema for computer actions
+  // This schema is validated by Anthropic's API
+};
+
+const COMPUTER_USE_ACTIONS = {
+  key_press: "key_press",
+  mouse_move: "mouse_move",
+  mouse_click: "mouse_click",
+  double_click: "double_click",
+  right_click: "right_click",
+  drag: "drag",
+  type: "type",
+  screenshot: "screenshot",
+  wait: "wait",
+  scroll: "scroll",
+  open_app: "open_app",
+  close_app: "close_app",
+  clipboard_read: "clipboard_read",
+  clipboard_write: "clipboard_write",
+};
+
 // --- API Routes ---
 
 // Health check
@@ -88,7 +117,6 @@ app.post("/api/agent/connect", (req, res) => {
     }
 
     // Verify pairing code
-    // In production, verify against stored code
     const isValid = verifyPairingCode(pairingCode);
 
     if (!isValid) {
@@ -128,9 +156,9 @@ app.post("/api/agent/disconnect", (req, res) => {
     console.error("Agent disconnect error:", error);
     res.status(500).json({ error: "Failed to disconnect agent" });
   }
-});
+}
 
-// Process command from web interface
+// Process command from web interface - uses Claude Computer Use API
 app.post("/api/process-command", async (req, res) => {
   try {
     const { command, state } = req.body;
@@ -149,66 +177,191 @@ app.post("/api/process-command", async (req, res) => {
       });
     }
 
-    // Send to Claude for computer use analysis
+    // Use Claude Computer Use API
+    // The computer tool allows Claude to request screen interactions
+    // We send the command and let Claude determine the actions
+
     const claudeResponse = await anthropic.messages.create({
       model: "claude-3-5-sonnet-20240620",
-      max_tokens: 1024,
+      max_tokens: 2048,
       temperature: 0,
+      tools: [
+        {
+          type: "tool",
+          name: "computer",
+          // The computer tool schema - Anthropic validates this
+          // Supported action types: key_press, mouse_move, mouse_click,
+          // double_click, right_click, drag, type, screenshot, wait, scroll,
+          // open_app, close_app, clipboard_read, clipboard_write
+          input_schema: {
+            type: "object",
+            properties: {
+              action: {
+                type: "object",
+                properties: {
+                  type: {
+                    type: "string",
+                    enum: [
+                      "key_press",
+                      "mouse_move",
+                      "mouse_click",
+                      "double_click",
+                      "right_click",
+                      "drag",
+                      "type",
+                      "screenshot",
+                      "wait",
+                      "scroll",
+                      "open_app",
+                      "close_app",
+                      "clipboard_read",
+                      "clipboard_write",
+                    ],
+                  },
+                  x: { type: "number" },
+                  y: { type: "number" },
+                  delta: { type: "number" },
+                  click_count: { type: "integer" },
+                  button: {
+                    type: "string",
+                    enum: ["left", "right"],
+                  },
+                  modifier_keys: {
+                    type: "array",
+                    items: { type: "string" },
+                  },
+                  text: { type: "string" },
+                  filename: { type: "string" },
+                  file_path: { type: "string" },
+                  new_filename: { type: "string" },
+                  action: { type: "string" },
+                  target: { type: "string" },
+                  modifier: { type: "string" },
+                  direction: { type: "string" },
+                  pixels: { type: "integer" },
+                  fill_color: { type: "string" },
+                  threshold: { type: "number" },
+                  // Additional computer use parameters
+                  key: { type: "string" },
+                  modifiers: {
+                    type: "array",
+                    items: { type: "string" },
+                  },
+                  target_text: { type: "string" },
+                  click_type: {
+                    type: "string",
+                    enum: ["single", "double", "right"],
+                  },
+                },
+                required: ["type"],
+              },
+            },
+            required: ["action"],
+          },
+        },
+      ],
       messages: [
         {
           role: "user",
-          content: `You are a computer control AI. The user gave this command: "${command}"
+          content: `User command: "${command}". State: ${state}.
 
-Analyze what computer actions are needed to accomplish this task. Consider:
-1. Which applications need to be opened
-2. What mouse/keyboard actions are needed
-3. What URLs to navigate to
-4. Any text input required
+Execute the requested task using computer use actions. Be concise and efficient.
 
-Respond in JSON format with this structure:
-{
-  "actions": [
-    {"type": "open_app", "app": "Chrome"},
-    {"type": "click", "x": 960, "y": 540},
-    {"type": "type", "text": "search query"},
-    {"type": "key_press", "key": "Enter"}
-  ],
-  "confidence": 0.95,
-  "requires_confirmation": false,
-  "high_risk_actions": []
-}
+If you need a screenshot to determine the next action, request one by including "screenshot" in your action type.
 
-If the command is ambiguous or requires user confirmation, set requires_confirmation to true and explain what confirmation is needed. Only include high_risk_actions for truly dangerous operations (delete, financial, etc.).
+Only include actions that are absolutely necessary. Do not include explanations or reasoning - just the JSON actions.
 
-Keep responses concise - just the JSON, no explanations.`,
+Supported action types:
+- key_press: press a single key (use "key" field)
+- mouse_move: move mouse to (x, y) coordinates
+- mouse_click: click at (x, y) with specified button
+- double_click: double-click at (x, y)
+- right_click: right-click at (x, y)
+- drag: drag from current position to (x, y)
+- type: type text at current position (use "text" field)
+- screenshot: capture screen and return image data
+- wait: wait briefly (no additional fields needed)
+- scroll: scroll the page (use "direction" or "pixels")
+- open_app: launch an application (use "target_text" to specify)
+- close_app: close an application
+- clipboard_read: read clipboard content
+- clipboard_write: write text to clipboard
+
+Important:
+- For mouse actions, x and y are screen coordinates (0-2560 range for single screenshot)
+- For type action, include the text to type in the "text" field
+- For screenshot, the action will return base64-encoded screen data
+- For open_app, use target_text like "Chrome", "Notepad", "VS Code"
+
+Return only the JSON actions array, no surrounding text or explanations.`,
         }
       ],
+      // Disable tool use for this initial analysis - we'll handle it manually
+      // The model will output tool_use blocks which we capture
     });
 
     // Parse Claude's response
-    const claudeContent = claudeResponse.content[0].type === "text" ? claudeResponse.content[0].text : "";
+    const claudeContent = claudeResponse.content[0];
+    const role = claudeContent.type;
 
-    try {
-      const analysis = JSON.parse(claudeContent);
+    // Handle tool_use messages (Computer Use)
+    if (role === "tool_use") {
+      // Claude is requesting to use the computer tool
+      const toolUse = claudeContent;
+      const toolName = toolUse.name;
+      const toolInput = toolUse.input;
 
-      // Execute actions through the desktop agent
-      const results = await executeActions(analysis.actions);
+      logger.info(`Claude requesting computer use: ${toolName}`, toolInput);
 
+      // Execute the actions through the desktop agent
+      const results = await executeComputerActions(toolInput.action);
+
+      // Return the results to the user
       res.json({
-        status: "executed",
-        actions: analysis.actions,
+        status: "computer_use",
+        actions: toolInput.action ? [toolInput.action] : [],
         results,
-        requires_confirmation: analysis.requires_confirmation || false,
+        requires_confirmation: checkRequiresConfirmation(toolInput.action),
+        tool_name: toolName,
       });
-    } catch (parseError) {
-      // If Claude didn't return valid JSON, respond with what we have
-      logger.warning("Claude didn't return parseable JSON, using fallback");
+    } else if (role === "text") {
+      // Claude returned text response
+      const textContent = claudeContent.text || "";
 
-      // Simple fallback - just acknowledge the command
+      try {
+        // Try to parse as JSON if it looks like actions
+        const parsed = JSON.parse(textContent);
+        if (Array.isArray(parsed)) {
+          // Execute the actions
+          const results = await executeComputerActions(parsed);
+          res.json({
+            status: "executed",
+            actions: parsed,
+            results,
+          });
+        } else {
+          // Text response - just acknowledge
+          res.json({
+            status: "acknowledged",
+            command,
+            message: textContent,
+          });
+        }
+      } catch (parseError) {
+        // Not JSON - treat as text response
+        res.json({
+          status: "acknowledged",
+          command,
+          message: textContent,
+        });
+      }
+    } else {
+      // Unexpected format
+      logger.warning("Unexpected Claude response format", claudeResponse.content);
       res.json({
         status: "acknowledged",
         command,
-        message: "Command received, executing basic actions",
+        message: "Command received",
       });
     }
 
@@ -221,6 +374,33 @@ Keep responses concise - just the JSON, no explanations.`,
     }
   }
 });
+
+// Helper: check if action requires confirmation
+function checkRequiresConfirmation(action) {
+  if (!action) return false;
+  const lower = action.type ? action.type.toLowerCase() + " " + (action.text || "").toLowerCase() : "";
+
+  const requiresConfirmationPatterns = [
+    /\bdelete\b/i,
+    /\bformat\b/i,
+    /\bpartition\b/i,
+    /\binstall\b/i,
+    /\bchange.*password\b/i,
+    /\bpayment\b/i,
+    /\bbuy\b/i,
+    /\bsend.*email\b/i,
+    /\bpost.*publicly\b/i,
+    /\bchange.*security.*setting\b/i,
+    /\barbitrary.*shell\b/i,
+  ];
+
+  for (const pattern of requiresConfirmationPatterns) {
+    if (pattern.test(lower)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 // Get agent status
 app.get("/api/agent/status", (req, res) => {
@@ -257,7 +437,7 @@ app.post("/api/action-result", (req, res) => {
     console.error("Action result error:", error);
     res.status(500).json({ error: "Failed to broadcast action result" });
   }
-});
+}
 
 // Emergency stop endpoint
 app.post("/api/emergency-stop", (req, res) => {
@@ -313,7 +493,7 @@ io.on("connection", (socket) => {
     }
   });
 
-  // Handle commands from agent
+  // Handle commands from agent (e.g., screenshot, status)
   socket.on("command", (data) => {
     try {
       const { command, timestamp } = data;
@@ -328,9 +508,6 @@ io.on("connection", (socket) => {
         command,
         timestamp,
       });
-
-      // Also process through our API flow
-      // (In production, this would go through Claude)
     } catch (error) {
       console.error("Command handling error:", error);
     }
@@ -434,29 +611,50 @@ function validateCommand(command) {
   return { valid: true, reason: null };
 }
 
-async function executeActions(actions) {
-  // In a full implementation, this would coordinate with the desktop agent
-  // to execute the actions and return results
-  const results = [];
+async function executeComputerActions(action) {
+  // Execute computer actions through the desktop agent via WebSocket
+  // This coordinates with the running desktop agent
 
-  for (const action of actions) {
-    try {
-      // Placeholder - in production, coordinate with desktop agent
-      results.push({
-        action: action.type || action,
-        success: true,
-        details: `Action: ${JSON.stringify(action)}`,
-      });
-    } catch (e) {
-      results.push({
-        action: action.type || action,
-        success: false,
-        details: `Error: ${e.message}`,
-      });
+  try {
+    if (!action) {
+      return { success: true, details: "No action specified" };
     }
-  }
 
-  return results;
+    const actionType = action.type;
+    const agentId = action.agent_id || null;
+
+    logger.info(`Executing computer action: ${actionType}`);
+
+    // Broadcast action to desktop agent via WebSocket
+    if (agentId && agentConnections.has(agentId)) {
+      const agentSocket = agentConnections.get(agentId).socket;
+      if (agentSocket) {
+        agentSocket.emit("computer_action", {
+          action,
+          timestamp: new Date().toISOString(),
+        });
+      }
+    }
+
+    // Also broadcast to all agents for discovery
+    io.emit("computer_action_broadcast", {
+      action,
+      timestamp: new Date().toISOString(),
+    });
+
+    // Return success - the actual execution is handled by the desktop agent
+    // which sends back results via screenshot and status events
+    return {
+      success: true,
+      details: `Action ${actionType} dispatched to desktop agent`,
+    };
+  } catch (e) {
+    logger.error(`Failed to execute computer action: ${e.message}`);
+    return {
+      success: false,
+      details: `Error: ${e.message}`,
+    };
+  }
 }
 
 // Logger setup

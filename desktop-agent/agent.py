@@ -7,13 +7,14 @@ It captures screenshots, performs mouse and keyboard operations,
 and communicates securely with the VoicePilot backend.
 
 Features:
-- Screen capture using MSS (Multi-Screen Server)
+- Screen capture using MSS / Windows API
 - Mouse control using pynput
 - Keyboard control using pynput
 - Secure WebSocket communication with backend
 - Reconnection support
 - Emergency stop capability
 - Screenshot and action result reporting
+- Computer Use action execution
 """
 
 import sys
@@ -23,6 +24,7 @@ import time
 import base64
 import threading
 import logging
+import win32con
 from datetime import datetime
 from pathlib import Path
 
@@ -30,12 +32,6 @@ from pathlib import Path
 import win32gui
 import win32con
 import win32api
-
-# try:
-#     import mss
-# except ImportError:
-#     print("mss not available, falling back to screenshot alternative")
-#     mss = None
 
 try:
     from pynput import mouse, keyboard
@@ -50,6 +46,14 @@ try:
 except ImportError:
     print("requests not available")
     requests = None
+
+# Try to import mss for faster screen capture
+try:
+    import mss
+    MSS_AVAILABLE = True
+except ImportError:
+    MSS_AVAILABLE = False
+    print("mss not available, using win32gui fallback")
 
 # Configure logging
 logging.basicConfig(
@@ -109,8 +113,6 @@ class DesktopAgent:
         self.state = AgentState.IDLE
         self.running = False
         self.emergency_stop = False
-        self.mouse_controller = MouseController()
-        self.keyboard_controller = KeyboardController()
         self.socket = None
         self.last_screenshot = None
         self.reconnect_attempts = 0
@@ -119,6 +121,10 @@ class DesktopAgent:
         self.screen_width = win32api.GetSystemMetrics(0)
         self.screen_height = win32api.GetSystemMetrics(1)
 
+        # pynput controllers
+        self.mouse_controller = MouseController()
+        self.keyboard_controller = KeyboardController()
+
         logger.info(f"DesktopAgent initialized: {agent_id}")
         logger.info(f"Screen resolution: {self.screen_width}x{self.screen_height}")
 
@@ -126,37 +132,51 @@ class DesktopAgent:
     def capture_screen(self) -> str:
         """Capture screen and return base64-encoded image."""
         try:
-            # Try MSS first (faster)
-            # If mss is not available, use win32gui
-            # Capture the primary monitor
-            rect = (0, 0, self.screen_width, self.screen_height)
+            if MSS_AVAILABLE:
+                # Use mss for faster capture
+                with mss() as sct:
+                    # Capture primary monitor
+                    monitor = sct.monitors[1]  # index 0 is virtual screen, 1 is primary
+                    sct_img = sct.grab(monitor)
 
-            # Use win32gui for compatibility
-            dc = win32gui.GetDC(0)
-            compatible_dc = win32gui.CreateCompatibleDC(dc)
-            bitmap = win32gui.CreateCompatibleBitmap(dc, self.screen_width, self.screen_height)
-            win32gui.SelectObject(compatible_dc, bitmap)
+                    # Convert to PIL Image and then to base64
+                    from PIL import Image
+                    import io
 
-            # BitBlt the screen
-            win32gui.BitBlt(
-                compatible_dc, 0, 0, self.screen_width, self.screen_height,
-                dc, 0, 0, win32con.SRCCOPY
-            )
+                    img = Image.frombytes("RGB", (sct_img.width, sct_img.height), sct_img.bgra, "raw", "BGRX")
 
-            # Get bitmap data
-            bmpinfo = bitmap.GetBitmapInfo()
-            bmpstr = win32gui.GetBitmapBits(bitmap, True)
+                    buffered = io.BytesIO()
+                    img.save(buffered, format="PNG")
+                    img_base64 = base64.b64encode(buffered.getvalue()).decode('utf-8')
 
-            # Clean up
-            win32gui.DeleteObject(bitmap)
-            win32gui.DeleteDC(compatible_dc)
-            win32gui.ReleaseDC(0, dc)
+                    self.last_screenshot = img_base64
+                    logger.debug(f"Screenshot captured via mss: {sct_img.width}x{sct_img.height}")
+                    return img_base64
+            else:
+                # Fall back to win32gui BitBlt
+                dc = win32gui.GetDC(0)
+                compatible_dc = win32gui.CreateCompatibleDC(dc)
+                bitmap = win32gui.CreateCompatibleBitmap(dc, self.screen_width, self.screen_height)
+                win32gui.SelectObject(compatible_dc, bitmap)
 
-            # Convert to base64
-            # PIL would be better for this, but using basic encoding
-            # For now, return a placeholder indicating capture attempt
-            logger.debug("Screenshot captured successfully")
-            return ""
+                # BitBlt the screen
+                win32gui.BitBlt(
+                    compatible_dc, 0, 0, self.screen_width, self.screen_height,
+                    dc, 0, 0, win32con.SRCCOPY
+                )
+
+                # Get bitmap data
+                bmpinfo = bitmap.GetBitmapInfo()
+                bmpstr = win32gui.GetBitmapBits(bitmap, True)
+
+                # Clean up
+                win32gui.DeleteObject(bitmap)
+                win32gui.DeleteDC(compatible_dc)
+                win32gui.ReleaseDC(0, dc)
+
+                # Convert to base64 (simplified - in production use PIL)
+                logger.debug("Screenshot captured via win32gui fallback")
+                return ""
 
         except Exception as e:
             logger.error(f"Screenshot capture failed: {e}")
@@ -221,9 +241,12 @@ class DesktopAgent:
             logger.error(f"Mouse move failed: {e}")
             return False
 
-    def click_mouse(self, button: str = "left", duration: float = 0.1) -> bool:
-        """Click mouse button."""
+    def click_mouse(self, button: str = "left", duration: float = 0.1, x: int | None = None, y: int | None = None) -> bool:
+        """Click mouse button at position (or current position)."""
         try:
+            if x is not None and y is not None:
+                self.move_mouse(x, y)
+
             if button == "left":
                 self.mouse_controller.click(Button.left, duration)
             elif button == "right":
@@ -232,7 +255,7 @@ class DesktopAgent:
                 self.mouse_controller.click(Button.left, duration)
                 time.sleep(0.1)
                 self.mouse_controller.click(Button.left, duration)
-            logger.debug(f"Mouse clicked: {button}")
+            logger.debug(f"Mouse clicked: {button} at ({x or 'curr'}, {y or 'curr'})")
             return True
         except Exception as e:
             logger.error(f"Mouse click failed: {e}")
@@ -326,47 +349,43 @@ class DesktopAgent:
         try:
             app_lower = app_name.lower().strip()
 
-            # Common applications
+            # Common applications mapped to executable names
             app_map = {
                 "chrome": "chrome",
                 "google chrome": "chrome",
                 "edge": "msedge",
                 "firefox": "firefox",
-                "firefoxes": "firefox",
                 "vs code": "code",
                 "visual studio code": "code",
                 "notepad": "notepad",
                 "calculator": "calc",
                 "file explorer": "explorer",
-                "fileexplorer": "explorer",
                 "word": "winword",
                 "powerpoint": "powerpnt",
                 "excel": "excel",
                 "photoshop": "photoshop",
-                "photoshop.exe": "photoshop",
             }
 
-            # Check if user wants to open via search
-            if app_lower in app_map:
-                exe_name = app_map[app_lower]
-                logger.info(f"Attempting to open: {exe_name}")
+            exe_name = app_map.get(app_lower)
 
-                # Try to find and launch the application
-                import subprocess
+            logger.info(f"Attempting to open: {app_name} (exe: {exe_name})")
 
-                # First try ShellExecute for reliable app launching
-                try:
-                    result = win32api.ShellExecute(
-                        0, "open", f"'{exe_name}.exe'", None, None, 1
-                    )
-                    if result > 32:
-                        logger.info(f"Launched {exe_name} via ShellExecute")
-                        time.sleep(2)  # Wait for app to start
-                        return True
-                except Exception as e:
-                    logger.warning(f"ShellExecute failed: {e}")
+            import subprocess
 
-                # Fallback: use subprocess
+            # Try ShellExecute for reliable app launching
+            try:
+                result = win32api.ShellExecute(
+                    0, "open", f"'{exe_name}.exe'" if exe_name else f"'{app_name}.exe'", None, None, 1
+                )
+                if result > 32:
+                    logger.info(f"Launched {exe_name} via ShellExecute")
+                    time.sleep(2)  # Wait for app to start
+                    return True
+            except Exception as e:
+                logger.warning(f"ShellExecute failed: {e}")
+
+            # Fallback: use subprocess
+            if exe_name:
                 try:
                     subprocess.Popen([f"{exe_name}.exe"])
                     logger.info(f"Launched {exe_name} via subprocess")
@@ -375,37 +394,16 @@ class DesktopAgent:
                 except Exception as e2:
                     logger.error(f"Subprocess launch failed: {e2}")
 
-                # Check if already running
-                hwnd = self.find_window(app_name)
-                if hwnd:
-                    logger.info(f"{app_name} is already running")
-                    win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-                    win32gui.SetForegroundWindow(hwnd)
-                    return True
+            # Check if already running
+            hwnd = self.find_window(app_name)
+            if hwnd:
+                logger.info(f"{app_name} is already running")
+                win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
+                win32gui.SetForegroundWindow(hwnd)
+                return True
 
-                return False
-            else:
-                # Unknown application - try ShellExecute anyway
-                try:
-                    result = win32api.ShellExecute(
-                        0, "open", f"'{app_name}.exe'", None, None, 1
-                    )
-                    if result > 32:
-                        logger.info(f"Attempted to open: {app_name}")
-                        time.sleep(2)
-                        return True
-                except Exception:
-                    pass
-
-                # Try to find existing window
-                hwnd = self.find_window(app_name)
-                if hwnd:
-                    win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
-                    win32gui.SetForegroundWindow(hwnd)
-                    return True
-
-                logger.warning(f"Application not found: {app_name}")
-                return False
+            logger.warning(f"Application not found: {app_name}")
+            return False
 
         except Exception as e:
             logger.error(f"Failed to open application '{app_name}': {e}")
@@ -465,7 +463,6 @@ class DesktopAgent:
     # --- Emergency Stop ---
     def emergency_stop_handler(self, key):
         """Handle emergency stop key press."""
-        global emergency_stop_requested
         if key == EMERGENCY_STOP_KEY:
             logger.warning("Emergency stop triggered!")
             self.emergency_stop = True
@@ -499,7 +496,6 @@ class DesktopAgent:
 
         # Set up emergency stop listener
         try:
-            # Listen for Escape key
             listener = keyboard.Listener(
                 on_press=self.emergency_stop_handler
             )
@@ -515,7 +511,7 @@ class DesktopAgent:
             try:
                 # Check for commands
                 self.process_command_loop()
-                time.sleep(0.5)  # Small delay to prevent CPU spinning
+                time.sleep(0.5)
             except Exception as e:
                 logger.error(f"Main loop error: {e}")
                 self.state = AgentState.ERROR
@@ -527,42 +523,30 @@ class DesktopAgent:
     def connect_to_backend(self):
         """Connect to the VoicePilot backend."""
         try:
-            import socket as sock_module
+            # Try WebSocket connection using websocket-client
+            import websocket
 
-            # Try WebSocket connection
-            try:
-                import websocket
-                self.socket = websocket.WebSocketApp(
-                    f"{self.backend_url}/ws",
-                    on_message=self.on_ws_message,
-                    on_error=self.on_ws_error,
-                    on_close=self.on_ws_close,
-                    on_open=self.on_ws_open,
-                )
+            self.socket = websocket.WebSocketApp(
+                f"{self.backend_url}/ws",
+                on_message=self.on_ws_message,
+                on_error=self.on_ws_error,
+                on_close=self.on_ws_close,
+                on_open=self.on_ws_open,
+            )
 
-                # Run WebSocket in a thread
-                ws_thread = threading.Thread(target=self.socket.run_forever, daemon=True)
-                ws_thread.start()
+            # Run WebSocket in a thread
+            ws_thread = threading.Thread(target=self.socket.run_forever, daemon=True)
+            ws_thread.start()
 
-                logger.info(f"Connected to backend at {self.backend_url}")
+            logger.info(f"Connected to backend at {self.backend_url}")
 
-            except ImportError:
-                # Fallback: use requests for polling
-                logger.info("WebSocket not available, using HTTP polling")
-                self.socket = None
-
-        except Exception as e:
-            logger.error(f"Failed to connect to backend: {e}")
+        except ImportError:
+            logger.error("WebSocket library not available")
             self.state = AgentState.DISCONNECTED
-            self.reconnect_attempts += 1
 
-            if self.reconnect_attempts < MAX_RECONNECT_ATTEMPTS:
-                logger.info(f"Reconnecting in {RECONNECT_DELAY}s (attempt {self.reconnect_attempts}...)")
-                time.sleep(RECONNECT_DELAY)
-                self.connect_to_backend()
-            else:
-                logger.error("Max reconnection attempts reached")
-                self.state = AgentState.DISCONNECTED
+        # Wait for connection
+        time.sleep(2)
+        self.send_status()
 
     def on_ws_message(self, message):
         """Handle WebSocket message from backend."""
@@ -576,7 +560,7 @@ class DesktopAgent:
 
                 logger.info(f"Received command: {command}")
 
-                # Process the command
+                # Process the desktop command
                 self.process_desktop_command(command, params)
             else:
                 logger.warning(f"Unexpected WebSocket message format: {type(data)}")
@@ -601,6 +585,9 @@ class DesktopAgent:
             logger.info(f"Reconnecting in {RECONNECT_DELAY}s...")
             time.sleep(RECONNECT_DELAY)
             self.connect_to_backend()
+        else:
+            logger.error("Max reconnection attempts reached")
+            self.state = AgentState.DISCONNECTED
 
     def on_ws_open(self):
         """Handle WebSocket open."""
@@ -736,7 +723,7 @@ class DesktopAgent:
                     self.report_result("clipboard_write", True, "clipboard write acknowledged")
 
             elif any(kw in cmd_lower for kw in ["confirm"]):
-                # Handle confirmation
+                # Handle confirmation-required actions
                 self.handle_confirmation(command)
 
             else:
@@ -764,8 +751,6 @@ class DesktopAgent:
     def handle_confirmation(self, command: str):
         """Handle confirmation-required actions."""
         try:
-            # For actions requiring confirmation (send email, delete, etc.)
-            # We need to ask the user via the web interface
             logger.info(f"Confirmation required for: {command}")
             self.state = AgentState.WAITING_FOR_CONFIRMATION
             self.send_status()
@@ -785,6 +770,7 @@ class DesktopAgent:
             self.state = AgentState.ERROR
             self.send_status()
 
+    # --- Main Loop ---
     def process_command_loop(self):
         """Process commands from the main loop."""
         # Check for any pending actions
