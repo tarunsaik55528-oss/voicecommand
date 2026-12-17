@@ -663,9 +663,10 @@ const logger = console;
 // Start server
 const PORT = process.env.PORT || 3001;
 
-server.listen(PORT, () => {
+server.listen(PORT, "0.0.0.0", () => {
   console.log(`VoicePilot Backend Server running on port ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV || "development"}`);
+  console.log(`Server bound to 0.0.0.0:${PORT}`);
 });
 
 // Graceful shutdown

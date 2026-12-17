@@ -106,8 +106,11 @@ class AgentState:
 class DesktopAgent:
     """Main agent class handling Windows desktop interactions."""
 
-    def __init__(self, agent_id: str, backend_url: str = "http://localhost:3001"):
+    def __init__(self, agent_id: str, backend_url: str = None):
         self.agent_id = agent_id
+        # Use provided backend URL, fall back to environment variable, then default
+        if backend_url is None:
+            backend_url = os.environ.get("AGENT_BASE_URL", "http://localhost:3001")
         self.backend_url = backend_url
         self.state = AgentState.IDLE
         self.running = False
