@@ -54,6 +54,14 @@ except ImportError:
     MSS_AVAILABLE = False
     print("mss not available, using win32gui fallback")
 
+# Socket.IO for backend communication
+try:
+    import socketio
+    SOCKETIO_AVAILABLE = True
+except ImportError:
+    SOCKETIO_AVAILABLE = False
+    print("python-socketio not available, will use fallback")
+
 # Configure logging
 logging.basicConfig(
     level=logging.INFO,
@@ -525,22 +533,42 @@ class DesktopAgent:
     def connect_to_backend(self):
         """Connect to the VoicePilot backend."""
         try:
-            # Try WebSocket connection using websocket-client
-            import websocket
+            if SOCKETIO_AVAILABLE:
+                # Use Socket.IO for proper integration with the backend
+                self.socket = socketio.Client(reconnection_attempts=5,
+                                              reconnection_delay=1000,
+                                              timeout=10000)
+                self.socket.connect(self.backend_url, transports=["websocket"],
+                                    wait_timeout=10)
 
-            self.socket = websocket.WebSocketApp(
-                f"{self.backend_url}/ws",
-                on_message=self.on_ws_message,
-                on_error=self.on_ws_error,
-                on_close=self.on_ws_close,
-                on_open=self.on_ws_open,
-            )
+                # Register event handlers after connection
+                self.socket.on("connect", self._on_connect)
+                self.socket.on("disconnect", self._on_disconnect)
+                self.socket.on("status", self._on_status)
+                self.socket.on("action_result", self._on_action_result)
+                self.socket.on("confirmation_result", self._on_confirmation_result)
+                self.socket.on("emergency_stop", self._on_emergency_stop)
+                self.socket.on("computer_action", self._on_computer_action)
+                self.socket.on("screenshot_from_agent", self._on_screenshot_from_agent)
 
-            # Run WebSocket in a thread
-            ws_thread = threading.Thread(target=self.socket.run_forever, daemon=True)
-            ws_thread.start()
+                logger.info(f"Connected to backend at {self.backend_url} (Socket.IO)")
+            else:
+                # Fallback: try raw websocket-client
+                import websocket
 
-            logger.info(f"Connected to backend at {self.backend_url}")
+                self.socket = websocket.WebSocketApp(
+                    f"{self.backend_url}/ws",
+                    on_message=self.on_ws_message,
+                    on_error=self.on_ws_error,
+                    on_close=self.on_ws_close,
+                    on_open=self.on_ws_open,
+                )
+
+                # Run WebSocket in a thread
+                ws_thread = threading.Thread(target=self.socket.run_forever, daemon=True)
+                ws_thread.start()
+
+                logger.warning("Using raw websocket-client fallback")
 
         except ImportError:
             logger.error("WebSocket library not available")
@@ -549,6 +577,72 @@ class DesktopAgent:
         # Wait for connection
         time.sleep(2)
         self.send_status()
+
+    def _on_connect(self):
+        """Handle Socket.IO connect event."""
+        logger.info("Socket.IO connected to backend")
+        self.state = AgentState.LISTENING
+        self.reconnect_attempts = 0
+        self.send_status()
+
+    def _on_disconnect(self):
+        """Handle Socket.IO disconnect event."""
+        logger.info("Socket.IO disconnected from backend")
+        self.state = AgentState.DISCONNECTED
+        self.reconnect_attempts += 1
+
+        if self.reconnect_attempts < MAX_RECONNECT_ATTEMPTS and self.running:
+            logger.info(f"Reconnecting in {RECONNECT_DELAY}s...")
+            time.sleep(RECONNECT_DELAY)
+            self.connect_to_backend()
+        else:
+            logger.error("Max reconnection attempts reached")
+            self.state = AgentState.DISCONNECTED
+
+    def _on_status(self, data):
+        """Handle status updates from backend."""
+        try:
+            state = data.get("state", "")
+            ai_status = data.get("aiStatus", "")
+            if state:
+                self.state = AgentState.from_string(state)
+            self.send_status()
+        except Exception as e:
+            logger.error(f"Error handling status: {e}")
+
+    def _on_action_result(self, data):
+        """Handle action results from backend."""
+        try:
+            action = data.get("action", "")
+            success = data.get("success", False)
+            details = data.get("details", "")
+            logger.info(f"Action result: {action} - {'success' if success else 'failed'}: {details}")
+        except Exception as e:
+            logger.error(f"Error handling action result: {e}")
+
+    def _on_confirmation_result(self, data):
+        """Handle confirmation results from backend."""
+        try:
+            approved = data.get("approved", False)
+            logger.info(f"Confirmation result: {'approved' if approved else 'rejected'}")
+        except Exception as e:
+            logger.error(f"Error handling confirmation result: {e}")
+
+    def _on_computer_action(self, data):
+        """Handle computer use actions from backend."""
+        try:
+            action = data.get("action", "")
+            logger.info(f"Computer action: {action}")
+        except Exception as e:
+            logger.error(f"Error handling computer action: {e}")
+
+    def _on_screenshot_from_agent(self, data):
+        """Handle screenshot data from agent."""
+        try:
+            image_base64 = data.get("imageBase64", "")
+            logger.debug(f"Received screenshot from agent: {len(image_base64)} chars")
+        except Exception as e:
+            logger.error(f"Error handling screenshot: {e}")
 
     def on_ws_message(self, message):
         """Handle WebSocket message from backend."""
