@@ -1,5 +1,5 @@
 /* Expanded VoicePilot Panel */
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useSocket } from "./socket";
 
 interface ExpandedPanelProps {
@@ -21,40 +21,49 @@ export const ExpandedPanel: React.FC<ExpandedPanelProps> = ({
   const socket = useSocket();
 
   useEffect(() => {
-    // Listen for status updates from backend
-    const handleMessage = (event: MessageEvent) => {
-      const data = event.data;
-      if (!data) return;
+    // Listen for status updates from backend via Socket.IO
+    if (!socket) return;
 
-      if (data.type === "status") {
-        setState(data.state || "IDLE");
-        setAiStatus(data.aiStatus || "AI Connected");
-        setCurrentAction(data.currentAction || "");
-        setTaskTimeline(data.taskTimeline || []);
-      } else if (data.type === "transcript") {
-        setTranscript(data.text || "");
-      } else if (data.type === "task_step") {
-        setTaskTimeline((prev) => {
-          const updated = [...prev, { step: data.step, completed: data.completed }];
-          // Keep only last 10 steps
-          return updated.slice(-10);
-        });
-      } else if (data.type === "error") {
-        setState("ERROR");
-        setAiStatus(data.message || "Error occurred");
-        setCurrentAction("");
-      } else if (data.type === "completed") {
-        setState("COMPLETED");
-        setAiStatus("Task completed");
-        setCurrentAction("");
-        setTaskTimeline([]);
-      }
+    const handleStatus = (data: { state: string; aiStatus: string; currentAction?: string; taskTimeline?: Array<{ step: string; completed: boolean }> }) => {
+      setState(data.state as any || "IDLE");
+      setAiStatus(data.aiStatus || "AI Connected");
+      setCurrentAction(data.currentAction || "");
+      setTaskTimeline(data.taskTimeline || []);
+    };
+    const handleTranscript = (data: { text: string }) => {
+      setTranscript(data.text || "");
+    };
+    const handleTaskStep = (data: { step: string; completed: boolean }) => {
+      setTaskTimeline((prev) => {
+        const updated = [...prev, { step: data.step, completed: data.completed }];
+        // Keep only last 10 steps
+        return updated.slice(-10);
+      });
+    };
+    const handleError = (data: { message: string }) => {
+      setState("ERROR");
+      setAiStatus(data.message || "Error occurred");
+      setCurrentAction("");
+    };
+    const handleCompleted = (data: { task: string }) => {
+      setState("COMPLETED");
+      setAiStatus("Task completed");
+      setCurrentAction("");
+      setTaskTimeline([]);
     };
 
-    socket?.addEventListener("message", handleMessage);
+    socket.on("status", handleStatus);
+    socket.on("transcript", handleTranscript);
+    socket.on("task_step", handleTaskStep);
+    socket.on("error", handleError);
+    socket.on("completed", handleCompleted);
 
     return () => {
-      socket?.removeEventListener("message", handleMessage);
+      socket.off("status", handleStatus);
+      socket.off("transcript", handleTranscript);
+      socket.off("task_step", handleTaskStep);
+      socket.off("error", handleError);
+      socket.off("completed", handleCompleted);
     };
   }, [socket]);
 
@@ -163,9 +172,9 @@ export const ExpandedPanel: React.FC<ExpandedPanelProps> = ({
             className={`w-3 h-3 rounded-full ${
               connectionStatus === "connected"
                 ? "bg-green-500"
-              : connectionStatus === "disconnected"
-                ? "bg-red-500"
-                : "bg-yellow-500"
+                : connectionStatus === "disconnected"
+                  ? "bg-red-500"
+                  : "bg-yellow-500"
             }`}
           />
           <span className="text-sm text-muted-foreground">
@@ -280,8 +289,8 @@ export const ExpandedPanel: React.FC<ExpandedPanelProps> = ({
       </div>
     </div>
   );
-};
 
-function processConfirmation(approved: boolean) {
-  // This would send confirmation to backend
-}
+  function processConfirmation(approved: boolean) {
+    // This would send confirmation to backend
+  }
+};

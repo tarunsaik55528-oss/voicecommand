@@ -1,6 +1,7 @@
 /* Floating VoicePilot Widget */
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useSocket } from "./socket";
+import type { ReactNode } from "react";
 
 type WidgetState = "IDLE" | "LISTENING" | "THINKING" | "EXECUTING" | "WAITING_FOR_CONFIRMATION" | "COMPLETED" | "ERROR" | "DISCONNECTED";
 
@@ -28,15 +29,16 @@ export const FloatingWidget: React.FC<FloatingWidgetProps> = ({
   // Initialize Speech Recognition
   useEffect(() => {
     const initSpeechRecognition = () => {
-      const { SpeechRecognition, webkitSpeechRecognition } = window;
-      if (!SpeechRecognition && !webkitSpeechRecognition) {
+      // Use type assertion for browser SpeechRecognition since it may not exist
+      // @ts-expect-error - SpeechRecognition is non-standard but available in Chrome/Edge
+      const SpeechRecognition = window.SpeechRecognition || (window as any).webkitSpeechRecognition;
+      if (!SpeechRecognition) {
         setState("ERROR");
         setAiStatus("Unsupported browser");
         return;
       }
 
-      const RecognitionClass = SpeechRecognition || webkitSpeechRecognition;
-      const recognition = new RecognitionClass({
+      const recognition = new SpeechRecognition({
         continuous: false,
         interimResults: true,
         lang: "en-US",
@@ -48,7 +50,7 @@ export const FloatingWidget: React.FC<FloatingWidgetProps> = ({
         setWaveformProgress(0);
       };
 
-      recognition.onresult = (event) => {
+      recognition.onresult = (event: any) => {
         const last = event.results.length - 1;
         const transcript = event.results[last][0].transcript;
         setVoiceText(transcript);
@@ -58,7 +60,7 @@ export const FloatingWidget: React.FC<FloatingWidgetProps> = ({
         processCommand(transcript);
       };
 
-      recognition.onerror = (event) => {
+      recognition.onerror = (event: any) => {
         const errorType = event.error;
         if (errorType === "no-speech") {
           setState("ERROR");
@@ -102,7 +104,7 @@ export const FloatingWidget: React.FC<FloatingWidgetProps> = ({
       const response = await fetch("/api/process-command", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ command: text, state: state }),
+        body: JSON.stringify({ command: text, state }),
       });
 
       const data = await response.json();
@@ -197,7 +199,6 @@ export const FloatingWidget: React.FC<FloatingWidgetProps> = ({
             setState("LISTENING");
           } else if (state === "LISTENING") {
             // Stop recognition - will be handled by onend
-            // In a real implementation, we'd call recognition.stop()
           }
         }}
         aria-label={listening ? "Stop listening" : "Start voice command"}
@@ -242,7 +243,7 @@ export const FloatingWidget: React.FC<FloatingWidgetProps> = ({
                     ? "bg-green-500"
                   : connectionStatus === "disconnected"
                     ? "bg-red-500"
-                  : "bg-yellow-500"
+                    : "bg-yellow-500"
                 }`}
               />
               <span className="text-sm text-muted-foreground">

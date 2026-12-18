@@ -1,4 +1,5 @@
 /* Socket.io client for real-time communication with desktop agent */
+import { useEffect, useState } from "react";
 import { io, Socket } from "socket.io-client";
 
 type SocketEvent =
@@ -29,10 +30,15 @@ interface SocketOptions {
 }
 
 export const useSocket = (): Socket | null => {
-  const [socket, setSocket] = React.useState<Socket | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
 
   useEffect(() => {
-    const agentUrl = process.env.NEXT_PUBLIC_AGENT_URL || "http://localhost:3001";
+    // Read env var at runtime - NEXT_PUBLIC_* are available in the browser
+    // but we need to handle the case where process.env may not be fully initialized
+    const agentUrl =
+      typeof process !== "undefined" && process.env
+        ? process.env.NEXT_PUBLIC_AGENT_URL || "http://localhost:3001"
+        : "http://localhost:3001";
 
     const newSocket = io(agentUrl, {
       reconnectionAttempts: 5,

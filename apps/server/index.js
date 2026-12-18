@@ -37,7 +37,6 @@ app.use(express.json({ limit: "10kb" }));
 // Environment validation
 const REQUIRED_ENV = [
   "ANTHROPIC_API_KEY",
-  "AGENT_BASE_URL",
   "FRONTEND_URL",
 ];
 
@@ -156,7 +155,7 @@ app.post("/api/agent/disconnect", (req, res) => {
     console.error("Agent disconnect error:", error);
     res.status(500).json({ error: "Failed to disconnect agent" });
   }
-}
+});
 
 // Process command from web interface - uses Claude Computer Use API
 app.post("/api/process-command", async (req, res) => {
@@ -404,7 +403,7 @@ function checkRequiresConfirmation(action) {
 
 // Get agent status
 app.get("/api/agent/status", (req, res) => {
-  const agentId = req.query.agentId as string;
+  const agentId = req.query.agentId;
 
   if (agentId && agentConnections.has(agentId)) {
     const conn = agentConnections.get(agentId);
@@ -437,7 +436,7 @@ app.post("/api/action-result", (req, res) => {
     console.error("Action result error:", error);
     res.status(500).json({ error: "Failed to broadcast action result" });
   }
-}
+});
 
 // Emergency stop endpoint
 app.post("/api/emergency-stop", (req, res) => {
