@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+/.pnpm-store/
+yarn.lock
+package-lock-lock.json
+
+# Electron
+/dist
+/.cache/
+/electron
+
+# Environment
+/.env*
+*.local.env
+
+# Logs
+logs/**
+*.log
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# Render
+render.yaml
