@@ -1,0 +1,55 @@
+# Render deployment configuration for PAI - Personal AI
+# SINGLE service: Public website only
+# The PAI desktop application runs locally on the user's Windows computer.
+# NOTHING in this deployment involves Gemini API, MCP, backend, or cloud AI.
+
+# ---------------------------------------------------------------------------
+# SERVICE: PAI Website
+# ---------------------------------------------------------------------------
+# This runs the PAI public website as a Render Web Service.
+# The website provides product information, documentation, and the download page.
+# It does NOT contain Gemini API keys, does NOT control computers,
+# and does NOT require any cloud AI infrastructure.
+
+- type: web
+  name: pai-website
+  rootDir: website
+  runtime: node
+  # Node.js 20 LTS - appropriate for static website deployment
+
+  buildCommand: npm ci
+  startCommand: npx serve -l 3000
+
+  # Node version - Render provides the appropriate Node version
+  # The website is static HTML/CSS/JS, so Node 20 is more than sufficient
+
+  # Health check - the website health endpoint
+  healthCheckPath: /
+
+  # Environment variables - only public, non-sensitive configuration
+  # The Gemini API key belongs to the local desktop application ONLY
+  # The website must NEVER receive or transmit the user's Gemini key
+
+  # Auto-deploy from master branch
+  autoDeploy: true
+
+# ---------------------------------------------------------------------------
+# DESKTOP APPLICATION
+# ---------------------------------------------------------------------------
+# The PAI desktop application is NOT deployed to Render.
+# It runs locally on the user's Windows PC.
+
+# ---------------------------------------------------------------------------
+# NO UNNEEDED SERVICES
+# ---------------------------------------------------------------------------
+# DO NOT create these services:
+# - AI backend
+# - MCP server
+# - Desktop agent service
+# - Gemini proxy
+# - Socket.IO server
+
+# ---------------------------------------------------------------------------
+# NO VERCEL
+# ---------------------------------------------------------------------------
+# This project is configured for Render only.

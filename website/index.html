@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PAI - Personal AI</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Main Screen -->
+    <div id="main-screen" class="screen active">
+      <div class="header">
+        <span id="app-title">PAI</span>
+        <span id="app-subtitle">Personal AI</span>
+        <button id="settings-btn" class="settings-btn" aria-label="Open Settings">⚙</button>
+      </div>
+
+      <div class="central-area">
+        <!-- PAI Indicator -->
+        <div class="pai-indicator" id="pai-indicator">
+          <div class="dot dot-active" id="pai-dot"></div>
+          <span class="pai-text" id="pai-text">READY</span>
+        </div>
+
+        <div class="instruction" id="instruction">
+          <p>What should I do?</p>
+        </div>
+
+        <!-- Microphone -->
+        <div class="microphone-btn" id="microphone-btn" aria-label="Click to speak or press Alt+Space">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="15" y1="9" x2="15" y2="15"/>
+            <line x1="9" y1="15" x2="15" y2="15"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Gemini + Control Status -->
+      <div class="status-bar" id="status-bar">
+        <div class="status-item" id="gemini-status">
+          <span class="status-label">Gemini</span>
+          <span class="status-dot" id="gemini-dot">● Not Connected</span>
+          <span class="status-status" id="gemini-status-text">Disconnected</span>
+        </div>
+        <div class="status-item" id="microphone-status">
+          <span class="status-label">Microphone</span>
+          <span class="status-dot" id="microphone-dot">● Ready</span>
+          <span class="status-status" id="microphone-status-text">Ready</span>
+        </div>
+        <div class="status-item" id="screen-status">
+          <span class="status-label">Screen</span>
+          <span class="status-dot" id="screen-dot">● Ready</span>
+          <span class="status-status" id="screen-status-text">Ready</span>
+        </div>
+        <div class="status-item" id="control-status">
+          <span class="status-label">Control</span>
+          <span class="status-dot" id="control-dot">● Ready</span>
+          <span class="status-status" id="control-status-text">Ready</span>
+        </div>
+      </div>
+
+      <!-- Stop button -->
+      <div class="stop-container">
+        <button id="stop-btn" class="stop-btn" aria-label="Emergency STOP (Esc)" role="button">
+          [ STOP ]
+        </button>
+      </div>
+    </div>
+
+    <!-- Settings Screen -->
+    <div id="settings-screen" class="screen">
+      <div class="header">
+        <span id="settings-title">Settings</span>
+        <button id="close-settings-btn" aria-label="Close Settings">✕</button>
+      </div>
+
+      <div class="settings-content">
+        <div class="settings-section">
+          <h3>AI</h3>
+          <div class="setting-row">
+            <span>Gemini API Key</span>
+            <div class="key-display" id="key-display">
+              <span class="key-masked" id="key-masked">****************</span>
+            </div>
+          </div>
+          <div class="setting-row">
+            <button id="test-connection-btn" class="btn-secondary" disabled>Test Connection</button>
+            <button id="remove-key-btn" class="btn-danger" disabled>Remove Key</button>
+          </div>
+          <p class="hint" id="key-hint">Enter your Google Gemini API key. Get one at <a href="https://aistudio.google.com/" target="_blank">aistudio.google.com</a></p>
+        </div>
+
+        <div class="settings-section">
+          <h3>Voice</h3>
+          <p class="hint">Microphone selection and input level settings</p>
+        </div>
+
+        <div class="settings-section">
+          <h3>Computer Control</h3>
+          <p class="hint">Enable/disable computer control and action confirmation settings</p>
+          <div class="toggle">
+            <label>
+              <input type="checkbox" id="computer-control-enabled" disabled>
+              <span>Enable computer control</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="settings-section">
+          <h3>Safety</h3>
+          <p>Confirmation for dangerous actions</p>
+          <div class="toggle">
+            <input type="checkbox" id="dangerous-action-confirm" checked>
+            <span>Confirm dangerous actions</span>
+          </div>
+          <p class="hint">Dangerous actions include: deleting files, sending emails, making purchases, installing software</p>
+        </div>
+
+        <div class="settings-section">
+          <h3>Privacy</h3>
+          <p>What data is processed locally</p>
+          <ul>
+            <li>Gemini API key stored using OS secure credential storage</li>
+            <li>Screen/audio data processed locally, not permanently stored</li>
+            <li>The Gemini key belongs to the user</li>
+            <li>Screen/audio data may be transmitted to Google when using Gemini features</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
