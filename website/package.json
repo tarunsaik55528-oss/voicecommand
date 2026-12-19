@@ -1,0 +1,12 @@
+{
+  "name": "pai-website",
+  "version": "1.0.0",
+  "description": "PAI - Personal AI public website",
+  "private": true,
+  "scripts": {
+    "build": "echo 'Website is static HTML/CSS/JS — no build step needed' && exit 0",
+    "start": "npx serve -l 3000"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
