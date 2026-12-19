@@ -1,0 +1,10 @@
+{
+  "name": "voicepilot",
+  "private": true,
+  "workspaces": [
+    "voicepilot/apps/web",
+    "voicepilot/packages/shared",
+    "voicepilot/packages/protocol",
+    "voicepilot/desktop-agent"
+  ]
+}
