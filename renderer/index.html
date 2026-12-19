@@ -5,128 +5,251 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PAI - Personal AI</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
   <div id="app">
-    <!-- Main Screen -->
+    <!-- Onboarding Screen (First Run) -->
+    <div id="onboarding-screen" class="screen">
+      <div class="onboarding-card glass-panel">
+        <div class="brand">
+          <div class="brand-orb"></div>
+          <h1>PAI</h1>
+          <p class="tagline">Your AI. Your Device. Your Control.</p>
+        </div>
+        <div class="onboarding-steps">
+          <div class="step-item" id="step-gemini">
+            <span class="step-num">1</span>
+            <div class="step-info">
+              <h4>Connect Gemini</h4>
+              <p>Enter your personal Google Gemini API Key</p>
+            </div>
+            <span class="step-status" id="step-gemini-status">Pending</span>
+          </div>
+          <div class="step-item" id="step-mic">
+            <span class="step-num">2</span>
+            <div class="step-info">
+              <h4>Allow Microphone</h4>
+              <p>Required for voice command recognition</p>
+            </div>
+            <span class="step-status" id="step-mic-status">Pending</span>
+          </div>
+          <div class="step-item" id="step-screen">
+            <span class="step-num">3</span>
+            <div class="step-info">
+              <h4>Allow Screen Access</h4>
+              <p>Enables PAI to observe desktop state</p>
+            </div>
+            <span class="step-status" id="step-screen-status">Pending</span>
+          </div>
+          <div class="step-item" id="step-control">
+            <span class="step-num">4</span>
+            <div class="step-info">
+              <h4>Allow Computer Control</h4>
+              <p>Allows PAI to perform explicit desktop actions</p>
+            </div>
+            <span class="step-status" id="step-control-status">Pending</span>
+          </div>
+        </div>
+        <button id="get-started-btn" class="btn-primary">GET STARTED</button>
+      </div>
+    </div>
+
+    <!-- Main Desktop Screen -->
     <div id="main-screen" class="screen active">
-      <div class="header">
-        <span id="app-title">PAI</span>
-        <span id="app-subtitle">Personal AI</span>
-        <button id="settings-btn" class="settings-btn" aria-label="Open Settings">⚙</button>
-      </div>
+      <!-- Top Bar / Header -->
+      <header class="header">
+        <div class="brand-group">
+          <span id="app-title">PAI</span>
+          <span id="app-subtitle">PERSONAL AI</span>
+        </div>
+        <div class="header-actions">
+          <button id="activity-toggle-btn" class="icon-btn" aria-label="Toggle Activity Log" title="Activity Log">📋</button>
+          <button id="settings-btn" class="icon-btn" aria-label="Open Settings" title="Settings">⚙</button>
+        </div>
+      </header>
 
-      <div class="central-area">
-        <!-- PAI Indicator -->
-        <div class="pai-indicator" id="pai-indicator">
-          <div class="dot dot-active" id="pai-dot"></div>
-          <span class="pai-text" id="pai-text">READY</span>
+      <!-- Main Layout Body -->
+      <main class="main-content">
+        <div class="central-container">
+          <!-- Central Dynamic AI Orb -->
+          <div class="orb-wrapper" id="orb-wrapper">
+            <div class="orb-outer-ring"></div>
+            <div class="orb-inner-ring"></div>
+            <div class="orb-core" id="ai-orb">
+              <div class="orb-pulse"></div>
+            </div>
+            <div class="orb-status-badge" id="orb-status-text">READY</div>
+          </div>
+
+          <div class="instruction-area" id="instruction-area">
+            <h2 id="ai-headline">Your AI is ready.</h2>
+            <p id="ai-subheadline">"What would you like me to do?"</p>
+          </div>
+
+          <!-- Command Input Box (Text + Voice) -->
+          <div class="command-bar glass-panel">
+            <button id="microphone-btn" class="mic-trigger-btn" aria-label="Toggle Voice Input (Alt+Space)" title="Speak (Alt+Space)">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                <line x1="12" y1="19" x2="12" y2="22"/>
+              </svg>
+            </button>
+            <input type="text" id="command-input" placeholder="Speak or type a command..." autocomplete="off" />
+            <button id="send-command-btn" class="send-trigger-btn" aria-label="Send Command">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="22" y1="2" x2="11" y2="13"/>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Command Suggestions -->
+          <div class="suggestions-row">
+            <span class="suggestion-label">Try:</span>
+            <button class="chip-suggestion" data-cmd="Open Notepad">"Open Notepad"</button>
+            <button class="chip-suggestion" data-cmd="Open Calculator">"Open Calculator"</button>
+            <button class="chip-suggestion" data-cmd="Open Chrome">"Open Chrome"</button>
+            <button class="chip-suggestion" data-cmd="Open Notepad and type Hello from PAI">"Type Hello from PAI"</button>
+          </div>
+
+          <!-- Main Start/Stop Controller -->
+          <div class="main-controller">
+            <button id="start-pai-btn" class="btn-start-pai">START PAI</button>
+            <button id="stop-btn" class="btn-stop-pai hidden" aria-label="Emergency STOP (Esc)" role="button">[ STOP PAI ]</button>
+          </div>
         </div>
 
-        <div class="instruction" id="instruction">
-          <p>What should I do?</p>
+        <!-- Activity Panel Drawer (Collapsible) -->
+        <aside id="activity-drawer" class="activity-drawer glass-panel hidden">
+          <div class="drawer-header">
+            <h3>ACTIVITY LOG</h3>
+            <button id="close-activity-btn" class="close-btn">✕</button>
+          </div>
+          <div class="activity-list" id="activity-list">
+            <div class="activity-empty">No recent activity</div>
+          </div>
+        </aside>
+      </main>
+
+      <!-- Honest Real System Status Cards Bar -->
+      <footer class="system-status-bar glass-panel">
+        <div class="status-card" id="card-gemini">
+          <div class="status-icon-row">
+            <span class="status-name">Gemini</span>
+            <span class="status-indicator-dot" id="dot-gemini"></span>
+          </div>
+          <span class="status-value" id="val-gemini">✕ Not connected</span>
         </div>
 
-        <!-- Microphone -->
-        <div class="microphone-btn" id="microphone-btn" aria-label="Click to speak or press Alt+Space">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="15" y1="9" x2="15" y2="15"/>
-            <line x1="9" y1="15" x2="15" y2="15"/>
-          </svg>
+        <div class="status-card" id="card-mic">
+          <div class="status-icon-row">
+            <span class="status-name">Microphone</span>
+            <span class="status-indicator-dot" id="dot-mic"></span>
+          </div>
+          <span class="status-value" id="val-mic">Checking...</span>
         </div>
-      </div>
 
-      <!-- Gemini + Control Status -->
-      <div class="status-bar" id="status-bar">
-        <div class="status-item" id="gemini-status">
-          <span class="status-label">Gemini</span>
-          <span class="status-dot" id="gemini-dot">● Not Connected</span>
-          <span class="status-status" id="gemini-status-text">Disconnected</span>
+        <div class="status-card" id="card-screen">
+          <div class="status-icon-row">
+            <span class="status-name">Screen</span>
+            <span class="status-indicator-dot" id="dot-screen"></span>
+          </div>
+          <span class="status-value" id="val-screen">Checking...</span>
         </div>
-        <div class="status-item" id="microphone-status">
-          <span class="status-label">Microphone</span>
-          <span class="status-dot" id="microphone-dot">● Ready</span>
-          <span class="status-status" id="microphone-status-text">Ready</span>
-        </div>
-        <div class="status-item" id="screen-status">
-          <span class="status-label">Screen</span>
-          <span class="status-dot" id="screen-dot">● Ready</span>
-          <span class="status-status" id="screen-status-text">Ready</span>
-        </div>
-        <div class="status-item" id="control-status">
-          <span class="status-label">Control</span>
-          <span class="status-dot" id="control-dot">● Ready</span>
-          <span class="status-status" id="control-status-text">Ready</span>
-        </div>
-      </div>
 
-      <!-- Stop button -->
-      <div class="stop-container">
-        <button id="stop-btn" class="stop-btn" aria-label="Emergency STOP (Esc)" role="button">
-          [ STOP ]
-        </button>
-      </div>
+        <div class="status-card" id="card-control">
+          <div class="status-icon-row">
+            <span class="status-name">Computer</span>
+            <span class="status-indicator-dot" id="dot-control"></span>
+          </div>
+          <span class="status-value" id="val-control">Checking...</span>
+        </div>
+      </footer>
     </div>
 
     <!-- Settings Screen -->
     <div id="settings-screen" class="screen">
-      <div class="header">
-        <span id="settings-title">Settings</span>
-        <button id="close-settings-btn" aria-label="Close Settings">✕</button>
-      </div>
+      <div class="settings-dialog glass-panel">
+        <header class="dialog-header">
+          <h2>SETTINGS</h2>
+          <button id="close-settings-btn" class="close-btn">✕</button>
+        </header>
 
-      <div class="settings-content">
-        <div class="settings-section">
-          <h3>AI</h3>
-          <div class="setting-row">
-            <span>Gemini API Key</span>
-            <div class="key-display" id="key-display">
-              <span class="key-masked" id="key-masked">****************</span>
+        <div class="settings-body">
+          <section class="setting-group">
+            <h3>AI ENGINE</h3>
+            <div class="setting-item">
+              <label for="gemini-key-input">Gemini API Key</label>
+              <div class="key-input-row">
+                <input type="password" id="gemini-key-input" placeholder="Paste your API key..." />
+                <button id="save-key-btn" class="btn-secondary">Save Key</button>
+              </div>
+              <p class="field-hint">Your API key is stored locally in secure OS credentials. Get one at <a href="https://aistudio.google.com/" target="_blank">aistudio.google.com</a></p>
             </div>
-          </div>
-          <div class="setting-row">
-            <button id="test-connection-btn" class="btn-secondary" disabled>Test Connection</button>
-            <button id="remove-key-btn" class="btn-danger" disabled>Remove Key</button>
-          </div>
-          <p class="hint" id="key-hint">Enter your Google Gemini API key. Get one at <a href="https://aistudio.google.com/" target="_blank">aistudio.google.com</a></p>
-        </div>
+            <div class="setting-item-row">
+              <button id="test-connection-btn" class="btn-outline">Test Connection</button>
+              <button id="remove-key-btn" class="btn-danger-outline">Remove Key</button>
+            </div>
+          </section>
 
-        <div class="settings-section">
-          <h3>Voice</h3>
-          <p class="hint">Microphone selection and input level settings</p>
-        </div>
+          <section class="setting-group">
+            <h3>PERMISSIONS</h3>
+            <div class="perm-row">
+              <span>Microphone Input</span>
+              <span class="perm-badge" id="perm-badge-mic">Unknown</span>
+            </div>
+            <div class="perm-row">
+              <span>Screen Capture</span>
+              <span class="perm-badge" id="perm-badge-screen">Unknown</span>
+            </div>
+            <div class="perm-row">
+              <span>Computer Automation</span>
+              <span class="perm-badge" id="perm-badge-control">Unknown</span>
+            </div>
+          </section>
 
-        <div class="settings-section">
-          <h3>Computer Control</h3>
-          <p class="hint">Enable/disable computer control and action confirmation settings</p>
-          <div class="toggle">
-            <label>
-              <input type="checkbox" id="computer-control-enabled" disabled>
-              <span>Enable computer control</span>
-            </label>
-          </div>
-        </div>
+          <section class="setting-group">
+            <h3>SAFETY & CONFIRMATION</h3>
+            <div class="toggle-row">
+              <label for="confirm-dangerous">Confirm dangerous actions (Delete, Send, Admin)</label>
+              <input type="checkbox" id="confirm-dangerous" checked />
+            </div>
+            <div class="toggle-row">
+              <label for="confirm-file-delete">Ask before deleting files</label>
+              <input type="checkbox" id="confirm-file-delete" checked />
+            </div>
+          </section>
 
-        <div class="settings-section">
-          <h3>Safety</h3>
-          <p>Confirmation for dangerous actions</p>
-          <div class="toggle">
-            <input type="checkbox" id="dangerous-action-confirm" checked>
-            <span>Confirm dangerous actions</span>
-          </div>
-          <p class="hint">Dangerous actions include: deleting files, sending emails, making purchases, installing software</p>
+          <section class="setting-group">
+            <h3>LOCAL PRIVACY</h3>
+            <ul class="privacy-notes">
+              <li>All computer automation actions execute strictly on your local PC.</li>
+              <li>Your API key is never transmitted to Render or external proxy servers.</li>
+              <li>Screenshots are analyzed locally and sent directly to Google Gemini API only.</li>
+            </ul>
+          </section>
         </div>
+      </div>
+    </div>
 
-        <div class="settings-section">
-          <h3>Privacy</h3>
-          <p>What data is processed locally</p>
-          <ul>
-            <li>Gemini API key stored using OS secure credential storage</li>
-            <li>Screen/audio data processed locally, not permanently stored</li>
-            <li>The Gemini key belongs to the user</li>
-            <li>Screen/audio data may be transmitted to Google when using Gemini features</li>
-          </ul>
+    <!-- Confirmation Dialog Modal for Dangerous Actions -->
+    <div id="confirm-modal" class="modal-overlay hidden">
+      <div class="modal-card glass-panel">
+        <div class="modal-header">
+          <span class="warning-icon">⚠️</span>
+          <h3>Action Confirmation Required</h3>
+        </div>
+        <div class="modal-body">
+          <p id="confirm-modal-message">PAI wants to perform a sensitive action.</p>
+          <div class="action-details" id="confirm-modal-details"></div>
+        </div>
+        <div class="modal-footer">
+          <button id="confirm-modal-cancel" class="btn-secondary">Cancel</button>
+          <button id="confirm-modal-proceed" class="btn-danger">Allow Action</button>
         </div>
       </div>
     </div>

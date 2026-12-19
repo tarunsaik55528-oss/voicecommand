@@ -3,135 +3,144 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PAI - Personal AI</title>
+  <title>PAI - Personal AI | Your AI. Your Device. Your Control.</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <div id="app">
-    <!-- Main Screen -->
-    <div id="main-screen" class="screen active">
-      <div class="header">
-        <span id="app-title">PAI</span>
-        <span id="app-subtitle">Personal AI</span>
-        <button id="settings-btn" class="settings-btn" aria-label="Open Settings">⚙</button>
-      </div>
-
-      <div class="central-area">
-        <!-- PAI Indicator -->
-        <div class="pai-indicator" id="pai-indicator">
-          <div class="dot dot-active" id="pai-dot"></div>
-          <span class="pai-text" id="pai-text">READY</span>
-        </div>
-
-        <div class="instruction" id="instruction">
-          <p>What should I do?</p>
-        </div>
-
-        <!-- Microphone -->
-        <div class="microphone-btn" id="microphone-btn" aria-label="Click to speak or press Alt+Space">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <circle cx="12" cy="12" r="10"/>
-            <line x1="15" y1="9" x2="15" y2="15"/>
-            <line x1="9" y1="15" x2="15" y2="15"/>
-          </svg>
-        </div>
-      </div>
-
-      <!-- Gemini + Control Status -->
-      <div class="status-bar" id="status-bar">
-        <div class="status-item" id="gemini-status">
-          <span class="status-label">Gemini</span>
-          <span class="status-dot" id="gemini-dot">● Not Connected</span>
-          <span class="status-status" id="gemini-status-text">Disconnected</span>
-        </div>
-        <div class="status-item" id="microphone-status">
-          <span class="status-label">Microphone</span>
-          <span class="status-dot" id="microphone-dot">● Ready</span>
-          <span class="status-status" id="microphone-status-text">Ready</span>
-        </div>
-        <div class="status-item" id="screen-status">
-          <span class="status-label">Screen</span>
-          <span class="status-dot" id="screen-dot">● Ready</span>
-          <span class="status-status" id="screen-status-text">Ready</span>
-        </div>
-        <div class="status-item" id="control-status">
-          <span class="status-label">Control</span>
-          <span class="status-dot" id="control-dot">● Ready</span>
-          <span class="status-status" id="control-status-text">Ready</span>
-        </div>
-      </div>
-
-      <!-- Stop button -->
-      <div class="stop-container">
-        <button id="stop-btn" class="stop-btn" aria-label="Emergency STOP (Esc)" role="button">
-          [ STOP ]
-        </button>
+  <nav class="navbar">
+    <div class="container">
+      <div class="logo">PAI</div>
+      <div class="nav-links">
+        <a href="#how-it-works">How it Works</a>
+        <a href="#features">Features</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#download" class="nav-cta">Download</a>
       </div>
     </div>
+  </nav>
 
-    <!-- Settings Screen -->
-    <div id="settings-screen" class="screen">
-      <div class="header">
-        <span id="settings-title">Settings</span>
-        <button id="close-settings-btn" aria-label="Close Settings">✕</button>
+  <header class="hero">
+    <div class="container">
+      <div class="hero-content">
+        <h1>Your AI. Your Device.<br><span class="accent">Your Control.</span></h1>
+        <p class="hero-tagline">PAI is a personal AI assistant that runs entirely on your device. Control your computer, automate tasks, and maintain 100% privacy.</p>
+        <div class="hero-actions">
+          <a href="#download" class="btn-primary">Download for Windows</a>
+          <a href="#how-it-works" class="btn-secondary">Learn More</a>
+        </div>
       </div>
-
-      <div class="settings-content">
-        <div class="settings-section">
-          <h3>AI</h3>
-          <div class="setting-row">
-            <span>Gemini API Key</span>
-            <div class="key-display" id="key-display">
-              <span class="key-masked" id="key-masked">****************</span>
-            </div>
-          </div>
-          <div class="setting-row">
-            <button id="test-connection-btn" class="btn-secondary" disabled>Test Connection</button>
-            <button id="remove-key-btn" class="btn-danger" disabled>Remove Key</button>
-          </div>
-          <p class="hint" id="key-hint">Enter your Google Gemini API key. Get one at <a href="https://aistudio.google.com/" target="_blank">aistudio.google.com</a></p>
-        </div>
-
-        <div class="settings-section">
-          <h3>Voice</h3>
-          <p class="hint">Microphone selection and input level settings</p>
-        </div>
-
-        <div class="settings-section">
-          <h3>Computer Control</h3>
-          <p class="hint">Enable/disable computer control and action confirmation settings</p>
-          <div class="toggle">
-            <label>
-              <input type="checkbox" id="computer-control-enabled" disabled>
-              <span>Enable computer control</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="settings-section">
-          <h3>Safety</h3>
-          <p>Confirmation for dangerous actions</p>
-          <div class="toggle">
-            <input type="checkbox" id="dangerous-action-confirm" checked>
-            <span>Confirm dangerous actions</span>
-          </div>
-          <p class="hint">Dangerous actions include: deleting files, sending emails, making purchases, installing software</p>
-        </div>
-
-        <div class="settings-section">
-          <h3>Privacy</h3>
-          <p>What data is processed locally</p>
-          <ul>
-            <li>Gemini API key stored using OS secure credential storage</li>
-            <li>Screen/audio data processed locally, not permanently stored</li>
-            <li>The Gemini key belongs to the user</li>
-            <li>Screen/audio data may be transmitted to Google when using Gemini features</li>
-          </ul>
+      <div class="hero-visual">
+        <div class="orb-container">
+          <div class="orb-glow"></div>
+          <div class="orb"></div>
         </div>
       </div>
     </div>
-  </div>
+  </header>
 
-  <script src="app.js"></script>
+  <section id="how-it-works" class="section bg-alt">
+    <div class="container">
+      <div class="section-header">
+        <h2>How it works</h2>
+        <p>PAI connects your personal Google Gemini API key directly to your local computer automation engine.</p>
+      </div>
+      <div class="flow-grid">
+        <div class="flow-item">
+          <div class="icon">🎙️</div>
+          <h3>Speak</h3>
+          <p>Tell PAI what you need in plain English.</p>
+        </div>
+        <div class="flow-item">
+          <div class="icon">🧠</div>
+          <h3>Understand</h3>
+          <p>Your local AI understands the context and plans the actions.</p>
+        </div>
+        <div class="flow-item">
+          <div class="icon">⚡</div>
+          <h3>Act</h3>
+          <p>PAI performs the task on your local Windows PC.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="features" class="section">
+    <div class="container">
+      <div class="section-header">
+        <h2>Powerful Automation</h2>
+        <p>Control your favorite applications with voice and text commands.</p>
+      </div>
+      <div class="feature-grid">
+        <div class="feature-card glass">
+          <h3>App Control</h3>
+          <p>"Open Notepad", "Launch Chrome", "Start Calculator"</p>
+        </div>
+        <div class="feature-card glass">
+          <h3>Content Creation</h3>
+          <p>"Open Notepad and type my daily report summary"</p>
+        </div>
+        <div class="feature-card glass">
+          <h3>Web Navigation</h3>
+          <p>"Open Chrome and search for local weather"</p>
+        </div>
+        <div class="feature-card glass">
+          <h3>File Management</h3>
+          <p>"Open my Downloads folder and sort by date"</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="privacy" class="section bg-alt">
+    <div class="container">
+      <div class="privacy-box glass">
+        <div class="icon">🔒</div>
+        <h2>Private by Design</h2>
+        <p>Unlike other AI assistants, PAI doesn't process your personal data on our servers. Your Gemini API key remains on your device, and your commands execute locally.</p>
+        <ul class="check-list">
+          <li>No server-side processing of your computer actions</li>
+          <li>Local secure storage for your API keys</li>
+          <li>Direct connection to Gemini API from your device</li>
+          <li>Transparent open architecture</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="download" class="section cta-section">
+    <div class="container">
+      <div class="cta-card">
+        <h2>Ready to take control?</h2>
+        <p>Download PAI for Windows and start your personal AI journey today.</p>
+        <div class="download-box">
+          <a href="#" class="btn-primary">Download for Windows (.exe)</a>
+          <span class="version">v1.0.0 | Windows 10/11</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <div class="logo">PAI</div>
+          <p>Personal AI Assistant</p>
+        </div>
+        <div class="footer-links">
+          <a href="#">Documentation</a>
+          <a href="#">Security</a>
+          <a href="#">Github</a>
+          <a href="#">Privacy Policy</a>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <p>&copy; 2026 PAI - Personal AI. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>
